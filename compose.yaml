@@ -127,10 +127,10 @@ services:
       retries: 30
 
   airflow:
-    build:
-      dockerfile_inline: |
-        FROM apache/airflow:3.3.2-python3.12
-        RUN pip install --no-cache-dir apache-airflow==3.3.2 apache-airflow-providers-apache-spark==6.3.2 pyspark-client==4.2.0
+    build: ./airflow/docker/
+      # dockerfile_inline: |
+      #   FROM apache/airflow:3.3.2-python3.12
+      #   RUN pip install --trusted-host pypi.org --trusted-host files.pythonhosted.org --no-cache-dir apache-airflow==3.3.2 apache-airflow-providers-apache-spark==6.3.2 pyspark-client==4.2.0
     command: standalone
     restart: unless-stopped
     profiles:
@@ -180,7 +180,7 @@ services:
       retries: 30
 
   hive-postgres:
-    image: postgres
+    image: postgres:17
     restart: unless-stopped
     container_name: hive-postgres
     hostname: hive-postgres

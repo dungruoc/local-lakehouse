@@ -9,20 +9,24 @@ But I add an extra section for putting Trino and its catalogs for query engine.
 
 - Memory and disk. The whole stack uses about **9 GB of RAM** once everything is up, so a 16 GB machine is comfortable; in Docker Desktop, raise the memory limit under `Settings > Resources` to at least 10 GB. Plan for about 12 GB of disk for images and downloads.
 - Docker (with compose)
-- Python (venv or conda)
-- Rustc/Cargo + Bun (for Unity Catalog UI)
+- Python (uv for management)
+- Rustc/Cargo + Bun + Buf (for Unity Catalog UI)
 
+For installing the required python packages:
 ```bash
-> conda create -n local-lakehouse python=3.14
-> conda activate local-lakehouse
-> pip install pyspark-client==4.2.0 pandas==2.3.3 boto3==1.43.93 kafka-python==2.3.0 pyiceberg==0.12.0 duckdb==1.5.6 mlflow-skinny==3.16.1
+> uv --system-certs sync
 ```
+and you can run scripts from the project root folder
+```sh
+> PYTHONPATH=.  uv run <path_to_python_file>
+```
+
 
 # Storage: SeaweedFS
 
 ## We create first a bucket for our lakehouse
 ```bash
-·> python 01_create_lakehouse_bucket.py
+·> PYTHONPATH=.  uv run demo-steps/01_create_lakehouse_bucket.py
 hello.txt 17 bytes
 ```
 
@@ -57,7 +61,7 @@ flowchart LR
 
 > We test a dummy Spark job
 ```bash
-·> python 02_hello_spark.py
+·> PYTHONPATH=.  uv run demo-steps/02_hello_spark.py
 Connected to Spark 4.2.0 at sc://localhost:15002
 +------------+
 |       total|
@@ -72,7 +76,7 @@ Connected to Spark 4.2.0 at sc://localhost:15002
 This is a script to generate some data logs, writing to landing storage
 
 ```bash
-·> python 03_generate_orders.py files
+·> PYTHONPATH=.  uv run demo-steps/03_generate_orders.py files
 landing/orders/2026-09-01.parquet  4,720 rows
 landing/orders/2026-09-02.parquet  4,382 rows
 landing/orders/2026-09-03.parquet  5,479 rows
@@ -87,7 +91,7 @@ landing/locations/locations.parquet  4 rows
 Now, we use spark to read data from landing storage and write into a delta table at location `TABLE_PATH = "s3://lakehouse/tables/orders_raw"`
 
 ```bash
-·> python 04_load_orders.py
+·> PYTHONPATH=.  uv run demo-steps/04_load_orders.py
 +-------+---------+-------------+
 |version|operation|numOutputRows|
 +-------+---------+-------------+
@@ -132,7 +136,7 @@ The following script will
 - register the delta table created in S3 bucket above as `lakehouse.tutorial.orders_raw`
 
 ```bash
-·> python 05_register_orders.py
+·> PYTHONPATH=.  uv run demo-steps/05_register_orders.py
 +----------+------+
 |event_date|events|
 +----------+------+
@@ -164,7 +168,7 @@ flowchart LR
 
 We can enable Iceberg metadata for the same Delta table with Uniform
 ```bash
-·> python 06_enable_uniform.py
+·> PYTHONPATH=.  uv run demo-steps/06_enable_uniform.py
 tables/orders_raw/metadata/00000-2a00378b-76c7-4058-96b5-b49d05e2520a.metadata.json
 tables/orders_raw/metadata/f2ff3caa-d926-4d7a-a33e-4cc8ef48d5b8-m0.avro
 tables/orders_raw/metadata/snap-7000200278295571351-1-f2ff3caa-d926-4d7a-a33e-4cc8ef48d5b8.avro
@@ -172,7 +176,7 @@ tables/orders_raw/metadata/snap-7000200278295571351-1-f2ff3caa-d926-4d7a-a33e-4c
 
 Then we can read as Iceberg clients
 ```bash
-·> python 07_read_iceberg.py
+·> PYTHONPATH=.  uv run demo-steps/07_read_iceberg.py
 Reading s3://lakehouse/tables/orders_raw/metadata/00000-2a00378b-76c7-4058-96b5-b49d05e2520a.metadata.json
 
 PyIceberg: 34,021 rows (Iceberg v2, converted from Delta version 2)
@@ -269,7 +273,7 @@ lakehouse.medallion is ready
 The run produce data in bronze, silver, gold tables. We can see as bellow that the bronze table is created identical to the delta table we created above from landing data.
 
 ```bash
-·> python 09_read_gold.py
+·> PYTHONPATH=.  uv run demo-steps/09_read_gold.py
 =========== BRONZE TABLES ==========
 +----------+------+
 |event_date|events|
@@ -346,23 +350,23 @@ Created topic orders-clean.
 ## Create checkpoint bucket in S3 for streaming job
 
 ```bash
-·> python script_s3_create_bucket.py checkpoints
+·> PYTHONPATH=.  uv run script-tools/script_s3_create_bucket.py checkpoints
 ```
 
 ## Launch the Kafka consumers
 ```bash
-·> python 10_stream_clean.py
+·> PYTHONPATH=.  uv run demo-steps/10_stream_clean.py
 orders -> orders-clean, in Real-Time Mode. Ctrl+C to stop.
 ```
 
 ```bash
-·> python 10_stream_totals.py
+·> PYTHONPATH=.  uv run demo-steps/10_stream_totals.py
 orders -> lakehouse.tutorial.live_totals, every second. Ctrl+C to stop.
 ```
 
 ## Launch the Producer for generating orders
 ```bash
-·> python 03_generate_orders.py stream
+·> PYTHONPATH=.  uv run demo-steps/03_generate_orders.py stream
 sent 1,000 events
 sent 2,000 events
 sent 3,000 events
@@ -382,16 +386,16 @@ Processed a total of 3 messages
 And we can check the checkpoint folders in S3
 
 ```bash
-·> python script_s3_list_objects.py checkpoints orders_clean | wc -l
+·> PYTHONPATH=.  uv run script-tools/script_s3_list_objects.py checkpoints orders_clean | wc -l
      221
-·> python script_s3_list_objects.py checkpoints live_totals | wc -l
+·> PYTHONPATH=.  uv run script-tools/script_s3_list_objects.py checkpoints live_totals | wc -l
      221
 ```
 
 And compare with messages produced in delta table
 
 ```bash
-·> python 11_check_stream.py
+·> PYTHONPATH=.  uv run demo-steps/11_check_stream.py
 +-----------+------+--------+-----------------------+
 |location_id|orders|revenue |last_order_at          |
 +-----------+------+--------+-----------------------+
@@ -521,7 +525,11 @@ s3.aws-access-key=lakehouse
 s3.aws-secret-key=lakehouse-secret
 ```
 
-Then we can register a delta table with
+Then we can register a delta table, by connecting to trino client console
+
+```bash
+> docker compose exec -it trino trino
+```
 
 ```sql
 CALL delta_lake.system.register_table(
@@ -600,7 +608,7 @@ Seaweedfs supports a REST API for serving Iceberg catalog.
 But we need a Table S3 bucket, not a ordinary S3 bucket
 
 ```bash
-·> python script_s3table_create_bucket.py iceberg-data
+·> PYTHONPATH=.  uv run demo-steps/script_s3table_create_bucket.py iceberg-data
 {'ResponseMetadata': {'RequestId': '18E97080C0E6AE0E41471EEA', 'HostId': '', 'HTTPStatusCode': 200, 'HTTPHeaders': {'content-type': 'application/x-amz-json-1.1', 'server': 'SeaweedFS 30GB 4.53', 'x-amz-request-id': '18E97080C0E6AE0E41471EEA', 'date': 'Thu, 19 Nov 2026 12:00:24 GMT', 'content-length': '67'}, 'RetryAttempts': 0}, 'arn': 'arn:aws:s3tables:us-east-1:lakehouse:bucket/iceberg-data'}
 ```
 
@@ -657,19 +665,20 @@ Query 20261119_123212_00011_a52nh, FINISHED, 1 node
 And create tables
 
 ```sql
-trino> CREATE TABLE iceberg.test_schema.orders_raw_10 (
-    ->     event_id varchar,
-    ->     event_type varchar,
-    ->     ts varchar,
-    ->     location_id bigint,
-    ->     order_id varchar,
-    ->     body varchar,
-    ->     event_date date
-    -> );
+CREATE TABLE iceberg.test_schema.orders_raw_10 (
+     event_id varchar,
+     event_type varchar,
+     ts varchar,
+     location_id bigint,
+     order_id varchar,
+     body varchar,
+     event_date date
+ );
     ->
 CREATE TABLE
-trino> Insert into iceberg.test_schema.orders_raw_10
-    -> select * from delta_lake.default.orders_raw limit 10;
+
+Insert into iceberg.test_schema.orders_raw_10
+select * from delta_lake.default.orders_raw limit 10;
     ->
 INSERT: 10 rows
 ```
@@ -677,7 +686,7 @@ INSERT: 10 rows
 we can even create another table bucket and create a schema in it
 
 ```bash
-·> python script_s3table_create_bucket.py trino-iceberg
+·> PYTHONPATH=.  uv run script-tools/script_s3table_create_bucket.py trino-iceberg
 {'ResponseMetadata': {'RequestId': '18E9746F62B1C853758814B5', 'HostId': '', 'HTTPStatusCode': 200, 'HTTPHeaders': {'content-type': 'application/x-amz-json-1.1', 'server': 'SeaweedFS 30GB 4.53', 'x-amz-request-id': '18E9746F62B1C853758814B5', 'date': 'Thu, 19 Nov 2026 13:12:28 GMT', 'content-length': '68'}, 'RetryAttempts': 0}, 'arn': 'arn:aws:s3tables:us-east-1:lakehouse:bucket/trino-iceberg'}
 ```
 
@@ -742,34 +751,34 @@ lakehouse.tutorial.orders_raw: 3 files -> 1
 Then we can register the tables into Trino catalog
 
 ```sql
-trino> create schema delta_lake.medallion
-trino> CALL delta_lake.system.register_table(
-    ->     schema_name => 'medallion',
-    ->     table_name => 'orders_bronze',
-    ->     table_location => 's3://lakehouse/tables/bronze/orders'
-    -> );
+create schema delta_lake.medallion;
+CALL delta_lake.system.register_table(
+     schema_name => 'medallion',
+     table_name => 'orders_bronze',
+     table_location => 's3://lakehouse/tables/bronze/orders'
+ );
 trino> select count(*) from delta_lake.medallion.orders_bronze;
  _col0
 -------
  34021
 (1 row)
-trino> CALL delta_lake.system.register_table(
-    ->     schema_name => 'medallion',
-    ->     table_name => 'locations_bronze',
-    ->     table_location => 's3://lakehouse/tables/bronze/new_locations'
-    -> );
-trino> select * from delta_lake.medallion.locations_bronze;
+CALL delta_lake.system.register_table(
+     schema_name => 'medallion',
+     table_name => 'locations_bronze',
+     table_location => 's3://lakehouse/tables/bronze/new_locations'
+ );
+select * from delta_lake.medallion.locations_bronze;
  location_id |     city
 -------------+---------------
            1 | Oakland
            2 | Berkeley
            3 | San Francisco
            4 | San Jose
-trino> CALL delta_lake.system.register_table(
-    ->     schema_name => 'medallion',
-    ->     table_name => 'revenue_by_brand_gold',
-    ->     table_location => 's3://lakehouse/tables/gold/revenue_by_brand'
-    -> );
+CALL delta_lake.system.register_table(
+     schema_name => 'medallion',
+     table_name => 'revenue_by_brand_gold',
+     table_location => 's3://lakehouse/tables/gold/revenue_by_brand'
+ );
 trino> select * from delta_lake.medallion.revenue_by_brand_gold;
      brand     | orders |  revenue  | avg_order
 ---------------+--------+-----------+-----------
@@ -797,7 +806,7 @@ flowchart LR
 ```
 
 ```bash
-·> python log_run.py
+·> PYTHONPATH=.  uv run demo-steps/12_mlflow_log_run.py
 2026/11/11 22:41:51 INFO mlflow.tracking.fluent: Experiment with name 'ghost-kitchen' does not exist. Creating a new experiment.
 I1111 22:41:51.591965 5983474 ev_poll_posix.cc:588] FD from fork parent still in poll list: fd(7, generation: 1)
 I1111 22:41:51.603270 5983499 ev_poll_posix.cc:588] FD from fork parent still in poll list: fd(7, generation: 1)
@@ -810,7 +819,7 @@ brand-revenue: FINISHED
   revenue = 577384.27
 mlflow/1/28f9824e6c294a7e9ffa33f6d39b2092/artifacts/revenue_by_brand.csv
 
-·> python read_csv_s3.py lakehouse "mlflow/1/28f9824e6c294a7e9ffa33f6d39b2092/artifacts/revenue_by_brand.csv"
+·> PYTHONPATH=.  uv run script-tools/script_read_csv_s3.py lakehouse "mlflow/1/28f9824e6c294a7e9ffa33f6d39b2092/artifacts/revenue_by_brand.csv"
            brand  orders    revenue  avg_order
 0    Curry House    2219  133432.76      60.13
 1      Taco Loco    2168   71548.53      33.00
@@ -840,6 +849,7 @@ web $> bun install
 bun install v1.4.4 (38afee6c8)
   🔍 Resolving...
 
+web ·> bun run generate
 web ·> VITE_API_TARGET=http://localhost:8082 bun run dev
 ```
 
