@@ -91,7 +91,7 @@ services:
     ports:
       - "${UC_PORT:-8081}:8080"
     volumes:
-      - ./server.properties:/home/unitycatalog/etc/conf/server.properties:ro
+      - ./uc/server.properties:/home/unitycatalog/etc/conf/server.properties:ro
       - uc-data:/home/unitycatalog/etc/db
     healthcheck:
       test: wget -qO /dev/null http://127.0.0.1:8080/api/2.1/unity-catalog/catalogs
