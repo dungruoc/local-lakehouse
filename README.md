@@ -555,11 +555,9 @@ Splits: 12 total, 12 done (100.00%)
 ### We can create a new schema
 
 ```sql
-trino> CREATE SCHEMA delta_lake.analytics
-    -> WITH (location = 's3://lakehouse/schemas/analytics/');
-CREATE SCHEMA
-trino> CREATE OR REPLACE TABLE delta_lake.analytics.orders_raw_10
-    -> AS select * from delta_lake.default.orders_raw limit 10;
+CREATE SCHEMA delta_lake.analytics WITH (location = 's3://lakehouse/schemas/analytics/');
+-- CREATE SCHEMA
+CREATE OR REPLACE TABLE delta_lake.analytics.orders_raw_10 AS select * from delta_lake.default.orders_raw limit 10;
 CREATE TABLE: 10 rows
 trino> select * from delta_lake.analytics.orders_raw_10;
    event_id   |  event_type   |         ts          | location_id |  order_id  |                          body                         >
@@ -677,6 +675,8 @@ CREATE TABLE iceberg.test_schema.orders_raw_10 (
     ->
 CREATE TABLE
 
+CREATE OR REPLACE TABLE iceberg.test_schema.orders_raw_10 AS select * from delta_lake.default.orders_raw limit 10;
+
 Insert into iceberg.test_schema.orders_raw_10
 select * from delta_lake.default.orders_raw limit 10;
     ->
@@ -774,6 +774,15 @@ select * from delta_lake.medallion.locations_bronze;
            2 | Berkeley
            3 | San Francisco
            4 | San Jose
+
+CALL delta_lake.system.register_table(
+     schema_name => 'medallion',
+     table_name => 'orders_silver',
+     table_location => 's3://lakehouse/tables/silver/orders'
+ );
+
+
+
 CALL delta_lake.system.register_table(
      schema_name => 'medallion',
      table_name => 'revenue_by_brand_gold',
